@@ -31,6 +31,18 @@ jobs:
         with:
           toolchain: 1.99.1
 
+      - name: Cache Rust and pinned Sunrise SDK downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/sunrise-mod
+            target
+          key: ${{ runner.os }}-skin-deep-sunrise-814d-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'sunrise-mod.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-skin-deep-sunrise-814d-
+
       - name: Install cargo-sunrise-mod from the pinned Sunrise commit
         run: >-
           cargo install
