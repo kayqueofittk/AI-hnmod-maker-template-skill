@@ -2,8 +2,6 @@ name: Build Skin Deep
 
 on:
   push:
-    branches:
-      - arena/e03d1174-skin-deep-for-starling-private
   workflow_dispatch:
 
 permissions:
