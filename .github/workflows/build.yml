@@ -24,7 +24,7 @@ jobs:
       RUST_BACKTRACE: 1
     steps:
       - name: Check out this branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install the Rust version used by the pinned Sunrise SDK
         uses: dtolnay/rust-toolchain@master
@@ -40,10 +40,16 @@ jobs:
           cargo-sunrise-mod
 
       - name: Validate the mod and generate its SDK metadata
-        run: cargo sunrise-mod check
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo sunrise-mod check 2>&1 | tee "$RUNNER_TEMP/sunrise-check.log"
 
       - name: Build the mod package
-        run: cargo sunrise-mod build
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo sunrise-mod build 2>&1 | tee "$RUNNER_TEMP/sunrise-build.log"
 
       - name: Prepare and verify the Starling import package
         shell: bash
@@ -74,3 +80,24 @@ jobs:
           path: target/sunrise-mod/skindeep.hnmod
           if-no-files-found: error
           retention-days: 14
+
+      - name: Surface Sunrise diagnostics if a command failed
+        if: failure()
+        shell: bash
+        run: |
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import pathlib
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+          logs = [root / "sunrise-check.log", root / "sunrise-build.log"]
+          chunks = []
+          for path in logs:
+              if path.exists():
+                  lines = path.read_text(errors="replace").splitlines()
+                  chunks.append(f"--- {path.name} (last 60 lines) ---\n" + "\n".join(lines[-60:]))
+          if chunks:
+              message = "\n".join(chunks)[-6000:]
+              message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Sunrise build diagnostics::{message}")
+          PY
