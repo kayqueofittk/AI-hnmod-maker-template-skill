@@ -22,7 +22,7 @@ const DEFAULT_VOXEL_LIMIT: usize = 1024;
 const MIN_VOXEL_LIMIT: usize = 128;
 const MAX_VOXEL_LIMIT: usize = 2048;
 const VOXEL_RECORD_BYTES: usize = 22;
-const WHITE_SPRITE: &str = "minecraft:block:white_concrete";
+const WHITE_SPRITE: &str = "block/white_concrete";
 const FULL_SPRITE_UV: [f32; 4] = [0.0, 0.0, 16.0, 16.0];
 
 static TOGGLE_TOKEN: OnceLock<ToServer<bool>> = OnceLock::new();
@@ -263,13 +263,15 @@ fn draw_swarm_body(
     draw: &mut dyn BlockEntityDrawContext,
     entity_id: u32,
     scatter: Option<Scatter>,
-) {
+) -> bool {
     let voxels = skin_voxels();
     if voxels.is_empty() {
-        return;
+        return false;
     }
     let limit = VOXEL_LIMIT.load(Ordering::Relaxed).clamp(MIN_VOXEL_LIMIT, MAX_VOXEL_LIMIT);
     let stride = voxels.len().div_ceil(limit).max(1);
+    let mut submitted = 0usize;
+    let mut complete = true;
 
     draw.push();
     // The renderer has positioned/yaw-rotated the player. Match the vanilla
@@ -285,15 +287,20 @@ fn draw_swarm_body(
             if voxel.face_mask & (1 << face) == 0 {
                 continue;
             }
-            let _ = draw.quad(
+            if draw.quad(
                 WHITE_SPRITE,
                 voxel_face_corners(voxel, face, offset),
                 FULL_SPRITE_UV,
                 voxel.colors[face],
-            );
+            ) {
+                submitted += 1;
+            } else {
+                complete = false;
+            }
         }
     }
     draw.pop();
+    complete && submitted > 0
 }
 
 #[derive(Default)]
@@ -469,7 +476,12 @@ impl Hooks for SkinDeep {
             return Flow::Continue;
         }
         let scatter = lock(&SCATTERS).get(&entity_id).copied();
-        draw_swarm_body(&mut *event.draw, entity_id, scatter);
-        Flow::Cancel
+        if draw_swarm_body(&mut *event.draw, entity_id, scatter) {
+            Flow::Cancel
+        } else {
+            // If the sprite is unavailable or the frame cannot accept the full voxel shell,
+            // keep vanilla's player model instead of making the player disappear.
+            Flow::Continue
+        }
     }
 }
