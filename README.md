@@ -21,13 +21,13 @@ Não encontrei um SDK publicado para `aff57eae…` (`sdk-aff57eae…` retorna 40
 
 - Mapping `G` reconfigurável na tela de controles e um botão no HUD para toque/pointer.
 - Forma sincronizada pelo servidor com payload tipado. O mod precisa estar instalado nos dois lados para alternar e replicar o estado.
-- Corpo de jogador substituído por uma casca voxelizada baseada na skin fornecida (`assets/Skin554.png`). As cores por face são pré-calculadas em `assets/skin_voxels.bin`.
+- Corpo de jogador substituído por uma casca voxelizada baseada na skin fornecida (`assets/skindeep/skin554.png`). As cores por face são pré-calculadas em `assets/skin_voxels.bin`.
 - Limite ajustável em **Options > Mods > Skin Deep**, entre 128 e 2048 células; o padrão é 1024.
 - Queda de pelo menos 6 blocos na forma de enxame provoca dispersão visual temporária. O hook não cancela nem altera o dano de queda.
 
 ## Diferenças e limitações conhecidas
 
-- O JAR original captura a geometria/skin renderizada pelo cliente e lê pixels de texturas dinâmicas. O API público do Sunrise no pin consultado não oferece leitura dos pixels da skin ativa. Este port usa a PNG fornecida como recurso estático: trocar sua skin no launcher exige substituir a PNG e regenerar o binário com `python3 tools/skin_to_voxels.py assets/Skin554.png assets/skin_voxels.bin` (o script de build requer Pillow).
+- O JAR original captura a geometria/skin renderizada pelo cliente e lê pixels de texturas dinâmicas. O API público do Sunrise no pin consultado não oferece leitura dos pixels da skin ativa. Este port usa a PNG fornecida como recurso estático: trocar sua skin no launcher exige substituir a PNG e regenerar o binário com `python3 tools/skin_to_voxels.py assets/skindeep/skin554.png assets/skin_voxels.bin` (o script de build requer Pillow).
 - O conversor usa o mapeamento clássico de braços largos e as camadas base da skin. A camada externa (chapéu/jaqueta/calça/luvas), braço slim, animação articulada de membros e braços em primeira pessoa ainda não são reproduzidos.
 - O corpo é visual; não há alteração da hitbox, câmera, mira ou física do jogador.
 - O botão do HUD depende de o Starling encaminhar toques como eventos de botão esquerdo/pointer. A API do evento global de mouse não entrega a coordenada do clique no callback `pre`; portanto a interação por toque ainda precisa ser confirmada no aparelho e pode exigir ajuste no encaminhamento de input do Starling. O mapping configurável continua disponível como alternativa.
