@@ -1,0 +1,76 @@
+name: Build Skin Deep
+
+on:
+  push:
+    branches:
+      - arena/a8460638-skin-deep-for-starling-private
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-skindeep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check and package .hnmod
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUNRISE_PIN: 814d486a73389a36d02a4e5b1e04e43edd13a439
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: 1
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v4
+
+      - name: Install the Rust version used by the pinned Sunrise SDK
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      - name: Install cargo-sunrise-mod from the pinned Sunrise commit
+        run: >-
+          cargo install
+          --git https://github.com/sunrise-org/sunrise
+          --rev "$SUNRISE_PIN"
+          --locked
+          cargo-sunrise-mod
+
+      - name: Validate the mod and generate its SDK metadata
+        run: cargo sunrise-mod check
+
+      - name: Build the mod package
+        run: cargo sunrise-mod build
+
+      - name: Prepare and verify the Starling import package
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_package="target/sunrise-mod/skindeep.smod"
+          artifact="target/sunrise-mod/skindeep.hnmod"
+          test -s "$source_package"
+          cp "$source_package" "$artifact"
+          python3 - "$artifact" <<'PY'
+          import sys
+          from zipfile import ZipFile
+
+          package = sys.argv[1]
+          with ZipFile(package) as archive:
+              names = set(archive.namelist())
+              required = {"sunrise-mod.toml", "uses.json", "Cargo.toml", "src/lib.rs"}
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit(f"package is missing generated/source entries: {missing}")
+          print(f"verified Starling import package: {package}")
+          PY
+
+      - name: Upload the .hnmod artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skindeep-hnmod
+          path: target/sunrise-mod/skindeep.hnmod
+          if-no-files-found: error
+          retention-days: 14

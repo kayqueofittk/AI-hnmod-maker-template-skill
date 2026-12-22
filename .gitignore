@@ -1,0 +1,12 @@
+# Sunrise build products and locally fetched SDK
+.sunrise/
+target/
+*.hnmod
+uses.json
+
+# Shared source archives and reference builds are private inputs, not mod assets
+google_drive/
+
+# Python test/tool caches
+__pycache__/
+*.py[cod]
