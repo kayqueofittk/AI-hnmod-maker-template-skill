@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Precompute Skin Deep's base 64x64 skin into a compact voxel-face table.
 
-Usage: python3 tools/skin_to_voxels.py assets/Skin554.png assets/skin_voxels.bin
+Usage: python3 tools/skin_to_voxels.py assets/skindeep/skin554.png assets/skindeep/skin_voxels.bin
 Requires Pillow. It handles the standard wide-arm 64x64 skin layout; this is a
 build-time tool only, not a runtime dependency of the native mod.
 """

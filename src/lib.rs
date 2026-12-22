@@ -5,14 +5,13 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 
 use mod_api::{
-    BlockEntityDrawContext, ClientHost, ClientTickPostEvent, DrawContext, FrameModelEdit, Hooks,
-    IPayloadContext, KeyConflictContext, KeyRegistration, MobRender,
-    ModKeyMappingRef, PayloadId, PlayerLoggedInEvent,
-    PlayerLoggedOutEvent, PlayerRef, PlayerRender, Registrar, RegistrationContext, ServerHost,
-    SettingKey, SettingSpec, ToClient, ToServer, Wire,
+    BlockEntityDrawContext, ClientHost, ClientTickPostEvent, DrawContext, Flow, Hooks,
+    IPayloadContext, KeyConflictContext, KeyRegistration, ModKeyMappingRef, PayloadId,
+    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRef, Registrar, RegistrationContext,
+    ServerHost, SettingKey, SettingSpec, ToClient, ToServer, Wire,
 };
 
 const MOD_ID: &str = "skindeep";
@@ -35,9 +34,12 @@ static TOUCH_PENDING: AtomicBool = AtomicBool::new(false);
 static TOUCH_RECT: Mutex<Option<[f32; 4]>> = Mutex::new(None);
 static LOCAL_ENTITY_ID: AtomicU32 = AtomicU32::new(u32::MAX);
 static LOCAL_ACTIVE: AtomicBool = AtomicBool::new(false);
-static CLIENT_FORMS: Mutex<HashMap<u32, FormState>> = Mutex::new(HashMap::new());
-static SERVER_FORMS: Mutex<HashMap<u128, bool>> = Mutex::new(HashMap::new());
-static SCATTERS: Mutex<HashMap<u32, Scatter>> = Mutex::new(HashMap::new());
+static CLIENT_FORMS: LazyLock<Mutex<HashMap<u32, FormState>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static SERVER_FORMS: LazyLock<Mutex<HashMap<u128, bool>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static SCATTERS: LazyLock<Mutex<HashMap<u32, Scatter>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -68,7 +70,7 @@ static SKIN_VOXELS: OnceLock<Vec<SkinVoxel>> = OnceLock::new();
 
 fn skin_voxels() -> &'static [SkinVoxel] {
     SKIN_VOXELS.get_or_init(|| {
-        let bytes = include_bytes!("../assets/skin_voxels.bin");
+        let bytes = include_bytes!("../assets/skindeep/skin_voxels.bin");
         if bytes.len() < 8 || &bytes[0..4] != b"SDV1" {
             return Vec::new();
         }
@@ -142,7 +144,6 @@ fn state_for_player(player: PlayerRef, active: bool) -> FormState {
 
 fn toggle_server_form(host: &mut dyn ServerHost, player: PlayerRef) {
     let uuid = player.uuid();
-    let entity_id = player.entity().id();
     let active = {
         let mut states = lock(&SERVER_FORMS);
         let active = !states.get(&uuid).copied().unwrap_or(false);
@@ -399,14 +400,23 @@ impl Hooks for SkinDeep {
         tick_scatter_timers();
     }
 
-    fn mouse_button_post(&self, button: i32, pressed: bool, _modifiers: u32) {
+    fn mouse_button_post(
+        &self,
+        _host: &mut dyn ClientHost,
+        event: &mut mod_api::MouseButtonPostEvent,
+    ) {
         // Starling's touch-to-pointer bridge reports an accepted tap as left mouse button 0.
-        if button == 0 && pressed {
+        if event.button == 0 && event.pressed {
             TOUCH_PENDING.store(true, Ordering::Release);
         }
     }
 
-    fn render_gui_post(&self, draw: &mut dyn DrawContext) {
+    fn render_gui_post(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut mod_api::RenderGuiPostEvent<'_>,
+    ) {
+        let draw = &mut *event.draw;
         let [width, _height] = draw.size();
         let rect = [8.0, 8.0, 112.0_f32.min((width - 16.0).max(48.0)), 36.0];
         *lock(&TOUCH_RECT) = Some(rect);
@@ -423,47 +433,43 @@ impl Hooks for SkinDeep {
 
     fn living_fall(
         &self,
-        entity: u32,
-        kind: &str,
-        distance: &mut f64,
-        _multiplier: &mut f32,
-        _cancel: &mut bool,
-    ) {
-        if kind != "minecraft:player" || *distance < 6.0 {
-            return;
+        _context: &dyn mod_api::LoopContext,
+        event: &mut mod_api::LivingFallEvent<'_>,
+    ) -> Flow {
+        if event.kind != "minecraft:player" || event.distance < 6.0 {
+            return Flow::Continue;
         }
         if !lock(&CLIENT_FORMS)
-            .get(&entity)
+            .get(&event.entity)
             .is_some_and(|state| state.active)
         {
-            return;
+            return Flow::Continue;
         }
-        let strength = ((*distance as f32 - 5.0) * 0.08).clamp(0.12, 0.7);
+        let strength = ((event.distance as f32 - 5.0) * 0.08).clamp(0.12, 0.7);
         lock(&SCATTERS).insert(
-            entity,
+            event.entity,
             Scatter {
                 ticks_left: 20,
                 strength,
             },
         );
+        Flow::Continue
     }
 
     fn render_player_pre(
         &self,
-        player: &MobRender<'_>,
-        _who: &PlayerRender<'_>,
-        draw: &mut dyn BlockEntityDrawContext,
-        _model: &mut dyn FrameModelEdit,
-        canceled: &mut bool,
-    ) {
+        _host: &dyn ClientHost,
+        event: &mut mod_api::RenderPlayerPreEvent<'_>,
+    ) -> Flow {
+        let entity_id = event.player.id;
         if !lock(&CLIENT_FORMS)
-            .get(&player.id)
+            .get(&entity_id)
             .is_some_and(|state| state.active)
         {
-            return;
+            return Flow::Continue;
         }
-        let scatter = lock(&SCATTERS).get(&player.id).copied();
-        draw_swarm_body(draw, player.id, scatter);
-        *canceled = true;
+        let scatter = lock(&SCATTERS).get(&entity_id).copied();
+        draw_swarm_body(&mut *event.draw, entity_id, scatter);
+        Flow::Cancel
     }
 }
