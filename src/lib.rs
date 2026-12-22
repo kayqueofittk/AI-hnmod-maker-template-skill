@@ -68,7 +68,7 @@ static SKIN_VOXELS: OnceLock<Vec<SkinVoxel>> = OnceLock::new();
 
 fn skin_voxels() -> &'static [SkinVoxel] {
     SKIN_VOXELS.get_or_init(|| {
-        let bytes = include_bytes!("../assets/skin_voxels.bin");
+        let bytes = include_bytes!("../assets/skindeep/skin_voxels.bin");
         if bytes.len() < 8 || &bytes[0..4] != b"SDV1" {
             return Vec::new();
         }
