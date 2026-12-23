@@ -1,6 +1,6 @@
-# Reusable AI prompt: create a Starling native mod
+# Reusable AI prompt: create or convert a Starling native mod
 
-Copy this prompt into an AI coding agent when starting a new native Starling/Sunrise mod. Provide the target game/app version and the repository containing the mod project.
+Copy this prompt into an AI coding agent when starting or porting a native Starling/Sunrise mod. Provide the target game/app version and the actual mod project repository. This guide repository is documentation-only; do not treat it as a mod source template.
 
 ---
 
@@ -8,10 +8,11 @@ You are helping create or compile a native mod for Starling using Sunrise. Work 
 
 ## Before writing code
 
-1. Read the project README, `sunrise-mod.toml`, `Cargo.toml`, any CI workflow, and the relevant Sunrise documentation.
+1. Read the project README, `sunrise-mod.toml`, `Cargo.toml`, any CI workflow, this repository's [conversion playbook](CONVERSION_PLAYBOOK.md), and the [GitHub resource index](GITHUB_RESOURCES.md).
 2. Identify the exact Starling release, Minecraft/engine version, Sunrise commit/SDK pin, API version, and Rust toolchain required by that SDK.
-3. Confirm hook names, signatures, event types, resource paths, and package format against sources for that exact SDK. Prefer the SDK generated for the pinned commit and versioned official documentation. Do not copy an API from a newer release without verifying compatibility.
-4. If the target version or pin is unknown, ask the user or explicitly state the uncertainty before implementing version-sensitive code.
+3. Confirm hook names, signatures, event types, resource paths, and package format against sources for that exact SDK. Prefer the SDK generated for the pinned commit and versioned official documentation. Treat community repositories as leads, not API guarantees. Do not copy an API from a newer release without verifying compatibility.
+4. If converting an existing mod, first check the source/assets license and permission, then inventory features, hooks, dependencies, state, networking, configuration, and assets before proposing a port plan. Do not assume Java/Fabric/Forge APIs have direct Rust/Sunrise equivalents.
+5. If the target version, source permission, or SDK pin is unknown, ask the user or explicitly state the uncertainty before implementing version-sensitive code.
 
 ## Implementation rules
 

@@ -1,6 +1,6 @@
 # Authoring and compiling native Starling mods
 
-This guide covers the general compile path. Sunrise APIs and package conventions are versioned: always use the Sunrise SDK, documentation, and Rust toolchain compatible with the target Starling release.
+This guide covers the general compile path. For a feature inventory and porting workflow, see the [conversion playbook](CONVERSION_PLAYBOOK.md); for official documentation and community code links, see [GitHub resources](GITHUB_RESOURCES.md). Sunrise APIs and package conventions are versioned: always use the Sunrise SDK, documentation, and Rust toolchain compatible with the target Starling release.
 
 ## 1. Confirm the target
 
