@@ -1,101 +1,82 @@
-# Guia de autoria de mods nativos para Starling/Sunrise
+# Authoring and compiling native Starling mods
 
-Este guia descreve o caminho que este repositório usa. Sunrise e Starling mudam com o tempo; a verdade para um projeto é o **pin exato** em `sunrise-mod.toml` e os arquivos/documentação do SDK que o mod-tool baixa para esse pin.
+This guide covers the general compile path. Sunrise APIs and package conventions are versioned: always use the Sunrise SDK, documentation, and Rust toolchain compatible with the target Starling release.
 
-## 1. Alvo, pin e compatibilidade
+## 1. Confirm the target
 
-Antes de criar código, registre:
+Before compiling, record:
 
-- versão/tag do Starling e commit de origem, se conhecido;
-- versão do Minecraft/engine embarcado;
-- pin Sunrise compatível e SDK publicado;
-- versão Rust requerida pelo pin;
-- `api`, `side` e `capabilities` usados pelo projeto.
+- Starling release and Minecraft/engine version;
+- compatible Sunrise commit and published SDK, if available;
+- API version and side (`client`, `server`, or both) required by the project;
+- Rust toolchain specified by the pinned Sunrise revision;
+- package extension and import steps supported by the target Starling release.
 
-Não deduza o pin do Starling apenas pelo exemplo de outro mod. Se não houver SDK publicado compatível, descreva a lacuna e use um pin provisório somente quando o usuário aprovar. `docs/SKIN_DEEP_CASE_STUDY.md` mostra a investigação feita para este repo; essa evidência é específica desse alvo.
+Do not assume the newest Sunrise SDK works with an older Starling build. If no matching published SDK exists, treat any nearby pin as provisional and document the limitation.
 
-Pontos de partida para este exemplo (sempre confira a versão correspondente ao projeto):
+## 2. Prerequisites
 
-- [Starling 0.9.3 — native mods](https://github.com/starling-client/starling/blob/v0.9.3/docs/starling-native-mods.md)
-- [Sunrise `814d486` — writing hooks](https://github.com/sunrise-org/sunrise/blob/814d486a73389a36d02a4e5b1e04e43edd13a439/docs/modding/src/start/writing-hooks.md)
-- [Sunrise `814d486` — model drawing](https://github.com/sunrise-org/sunrise/blob/814d486a73389a36d02a4e5b1e04e43edd13a439/docs/modding/src/how-to/client/model-drawing.md)
-- [Sunrise SDK release for `814d486`](https://github.com/sunrise-org/sunrise/releases/tag/sdk-814d486a73389a36d02a4e5b1e04e43edd13a439)
+You need:
 
-## 2. Estrutura mínima
+- Rust and Cargo, installed with the version required by the Sunrise pin;
+- the mod project with its `sunrise-mod.toml`, `Cargo.toml`, and Rust source;
+- network access for installing the version-pinned mod tool and SDK dependencies.
 
-Este projeto ilustra a estrutura habitual:
+The repository containing this guide intentionally is not itself a mod project, so the commands below must be run from the root of an actual mod project.
 
-- `sunrise-mod.toml`: id, nome, versão, lado, versão de API e configuração nativa;
-- `Cargo.toml`: crate Rust e dependência do Sunrise Mod API que o mod-tool resolve/prepara;
-- `src/lib.rs`: hooks e lógica do mod;
-- `assets/<mod_id>/...`: recursos com caminho/nome aceitos pelo Sunrise e organizados sob namespace;
-- `.github/workflows/build.yml`: CI para check, build e upload do pacote;
-- `tests/` e `tools/`: testes e conversores de assets de build, não dependências de runtime.
+## 3. Install the compatible mod tool
 
-Comece por copiar a estrutura de um projeto com o **mesmo SDK**, não por reusar o manifesto de Skin Deep. Mantenha id, namespace, canal de rede, nomes de assets e chaves de configuração consistentes.
+Set `SUNRISE_COMMIT` to the exact compatible Sunrise commit from the mod project's manifest or release notes, then install the tool from that revision:
 
-## 3. Hooks e API
-
-1. Descubra o trait `Hooks` e os tipos públicos exportados pelo SDK gerado no pin. A assinatura de um hook pode mudar entre pins.
-2. Implemente apenas hooks necessários; handlers são chamados em fases específicas e podem rodar por entidade/frame.
-3. Mantenha callbacks de render rápidos e sem IO. Pré-calcule recursos grandes em build time quando fizer sentido.
-4. Para hooks canceláveis, siga a semântica documentada. Em renderização substitutiva, mantenha o vanilla se o desenho customizado falhar ou estiver incompleto.
-5. Não confunda evento de input, evento de jogo e render pass. Teste separadamente a ação local, sincronização servidor-cliente e resultado visual.
-
-Exemplos de hooks, configuração, payloads e render seguro: [`examples/README.md`](../examples/README.md).
-
-## 4. Compilar e testar
-
-### Build do pacote no computador/CI
-
-Use Rust que o SDK pinado declara. Neste caso de estudo, o workflow lê Rust **1.99.1** do Sunrise pinado e instala o mod-tool daquele commit. Para outro pin, ajuste a toolchain depois de conferir sua versão de CI. O exemplo equivalente do workflow é:
-
-```bash
-SUNRISE_PIN="<commit exato do SDK aprovado>"
+```sh
+export SUNRISE_COMMIT="REPLACE_WITH_COMPATIBLE_COMMIT"
 cargo install \
   --git https://github.com/sunrise-org/sunrise \
-  --rev "$SUNRISE_PIN" \
+  --rev "$SUNRISE_COMMIT" \
   --locked \
   cargo-sunrise-mod
+```
 
+Use the exact revision required by your target. Do not replace it with `main` or a guessed release.
+
+## 4. Check and build the package
+
+From the mod project root:
+
+```sh
 cargo sunrise-mod check
 cargo sunrise-mod build
 ```
 
-O caminho normal de saída documentado pelo mod-tool é `target/sunrise-mod/<id>.smod`. `check` não é o build do jogo. Não crie `uses.json` manualmente se o tool o gera.
+- `check` validates the mod against its SDK and generates/validates mod metadata.
+- `build` compiles and packages the mod. The tool commonly writes a Sunrise `.smod` under `target/sunrise-mod/`; verify the exact path in the command output for your tool revision.
+- Do not hand-write generated metadata such as `uses.json` when the tool owns it.
 
-Este repo publica Actions automaticamente em pushes e também oferece `workflow_dispatch`. Para Skin Deep, o job:
+If a command fails, read the complete compiler/tool output. Resolve API errors against the pinned SDK, not against examples from an unrelated version. Re-run both commands after fixes.
 
-1. instala Rust e `cargo-sunrise-mod` do pin;
-2. roda `cargo sunrise-mod check` e `cargo sunrise-mod build`;
-3. verifica o pacote e os metadados gerados;
-4. disponibiliza o artifact `skindeep-hnmod`.
+## 5. Import and compile in Starling
 
-No build manual, `.hnmod` é a extensão de importação documentada pelo fluxo Starling deste projeto. O workflow copia o pacote gerado para essa extensão; confirme o formato aceito pelo Starling alvo antes de adaptar a outro release. O artifact fica em **GitHub → Actions → execução do workflow → Artifacts**.
+Building the mod package and compiling Starling with that mod are separate steps:
 
-### Instalação/compilação pelo Starling
+1. Find the package extension and local import flow documented for the exact Starling version. Some Starling workflows use `.hnmod`; do not assume every Sunrise build output can be imported just by changing its filename.
+2. Import the package and enable the mod in the app.
+3. In the Starling **Mods** screen, use **Compile** if the target release exposes it. This asks Starling to build a game library with the active native mods for the next launch; it is not the same as `cargo sunrise-mod build`.
+4. Restart as prompted and test the feature in-game.
+5. For multiplayer behavior, test both server and client placement as required by the mod's side and networking design.
 
-1. Baixe e extraia o artifact da execução de CI.
-2. Importe o arquivo `.hnmod` pelo fluxo de mods do Starling e ative o mod.
-3. Na página **Mods**, toque **Compile**. O Starling compila a biblioteca do jogo com os mods nativos ativos e a seleciona para o próximo início. (A opção **Use GitHub (slower)** é outro caminho apresentado pelo app.)
-4. Reinicie quando o app indicar e teste o comportamento esperado dentro do jogo.
-5. Em multiplayer, verifique se o servidor e os clientes têm o mod quando a lógica depende de hooks/payloads dos dois lados.
+The UI labels and package flow may change. Check the app's documentation for the installed release. A CI build does not prove the package imports or runs on a device.
 
-O fluxo e os nomes de tela podem variar entre versões. Use a documentação do release instalado. **CI verde confirma apenas check/build/empacotamento; não confirma importação nem funcionamento no aparelho.**
+## 6. Optional CI outline
 
-## 5. Depuração
+A project's GitHub Actions workflow can install the pinned Rust version and `cargo-sunrise-mod`, then run `cargo sunrise-mod check` and `cargo sunrise-mod build`. Upload only the actual generated package. If the app expects a different extension or wrapper, implement it only after verifying the target release's documented format and validating the resulting archive.
 
-Quando `check` ou `build` falhar:
+Keep credentials out of workflow files. Use GitHub Actions permissions only as needed, and avoid publishing private mod source/artifacts to public repositories.
 
-- obtenha o log inteiro do step em Actions, além da annotation resumida;
-- corrija o primeiro erro real, não warnings ou efeitos posteriores;
-- valide signatures/tipos com a API gerada no pin do projeto;
-- após ajustar recursos, confira o caminho e namespace validados pelo SDK;
-- execute novamente os testes e a workflow no branch atual;
-- não declare `.hnmod` gerado até verificar o artifact da execução bem-sucedida.
+## 7. Troubleshooting checklist
 
-Quando o pacote compilar mas o visual estiver errado, teste primeiro uma ação pequena isolada (hook sem cancelamento, desenho sem pose, sprite/tint conhecidos) e preserve o comportamento vanilla como fallback.
-
-## 6. Limites do exemplo atual
-
-Skin Deep é um estudo de caso privado, não um mod de exemplo minimalista: contém payloads tipados, estados, input, configuração, conversão de skin e rendering. Leia a [nota do estudo](SKIN_DEEP_CASE_STUDY.md) e os exemplos didáticos antes de usar seu código como ponto de partida. Não copie/redistribua o JAR original ou `.hnmod`s de terceiros; consulte suas licenças.
+- Confirm the workflow checked out the intended branch and manifest.
+- Confirm the Rust version and Sunrise commit match the project pin.
+- Read the first substantive error in the full log; warnings later in the log may be unrelated.
+- Check resource IDs and namespaces against the pinned API's validation rules.
+- Verify the build output exists and is non-empty before uploading it.
+- Treat runtime/render failures as untested even when compilation succeeds; use safe fallbacks and validate in Starling.
