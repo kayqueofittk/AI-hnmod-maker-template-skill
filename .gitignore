@@ -1,12 +1,8 @@
-# Sunrise build products and locally fetched SDK
-.sunrise/
-target/
+# Rust build output and fetched Sunrise SDK
+/target/
+/.sunrise/
+
+# Packaged mod artifacts and generated metadata
 *.hnmod
+*.smod
 uses.json
-
-# Shared source archives and reference builds are private inputs, not mod assets
-google_drive/
-
-# Python test/tool caches
-__pycache__/
-*.py[cod]

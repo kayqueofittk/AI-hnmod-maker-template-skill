@@ -1,8 +1,0 @@
-{
-  "key.categories.skindeep": "Skin Deep",
-  "key.skindeep.toggle_swarm": "Toggle swarm form",
-  "skindeep.configuration.voxel_limit": "Maximum skin voxels",
-  "skindeep.configuration.voxel_limit.tooltip": "Caps the voxel cells drawn each frame. Lower values reduce mobile rendering cost.",
-  "skindeep.touch.human": "HUMAN",
-  "skindeep.touch.swarm": "SWARM"
-}
